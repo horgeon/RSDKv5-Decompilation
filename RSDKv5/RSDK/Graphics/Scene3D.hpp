@@ -4,6 +4,13 @@
 namespace RSDK
 {
 
+#if RETRO_PLATFORM == RETRO_3DS
+namespace GpuScene3D
+{
+void OnPrepare(uint16 scene);
+}
+#endif
+
 #define RSDK_SIGNATURE_MDL (0x4C444D) // "MDL"
 
 #define SCENE3D_COUNT      (0x20)
@@ -148,6 +155,9 @@ uint16 LoadMesh(const char *filepath, uint8 scope);
 uint16 Create3DScene(const char *name, uint16 faceCnt, uint8 scope);
 inline void Prepare3DScene(uint16 sceneID)
 {
+#if RETRO_PLATFORM == RETRO_3DS
+    GpuScene3D::OnPrepare(sceneID);
+#endif
     if (sceneID < SCENE3D_COUNT) {
         Scene3D *scn = &scene3DList[sceneID];
 

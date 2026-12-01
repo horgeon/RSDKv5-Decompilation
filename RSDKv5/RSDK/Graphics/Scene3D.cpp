@@ -1,5 +1,9 @@
 #include "RSDK/Core/RetroEngine.hpp"
 
+#if RETRO_PLATFORM == RETRO_3DS
+#include "RSDK/Graphics/CTR/GpuScene3D.hpp"
+#endif
+
 using namespace RSDK;
 
 #if RETRO_USE_LEGACY
@@ -511,6 +515,10 @@ uint16 RSDK::Create3DScene(const char *name, uint16 vertexLimit, uint8 scope)
 }
 void RSDK::AddModelToScene(uint16 modelFrames, uint16 sceneIndex, uint8 drawMode, Matrix *matWorld, Matrix *matNormals, color color)
 {
+#if RETRO_PLATFORM == RETRO_3DS
+    if (GpuScene3D::AddModel(modelFrames, sceneIndex, drawMode, matWorld, matNormals, color, false, 0, 0, 0))
+        return;
+#endif
     if (modelFrames < MODEL_COUNT && sceneIndex < SCENE3D_COUNT) {
         if (matWorld) {
             Model *mdl            = &modelList[modelFrames];
@@ -656,6 +664,15 @@ void RSDK::AddModelToScene(uint16 modelFrames, uint16 sceneIndex, uint8 drawMode
 void RSDK::AddMeshFrameToScene(uint16 modelFrames, uint16 sceneIndex, Animator *animator, uint8 drawMode, Matrix *matWorld, Matrix *matNormals,
                                color color)
 {
+#if RETRO_PLATFORM == RETRO_3DS
+    if (animator && modelFrames < MODEL_COUNT) {
+        int32 next = animator->frameID + 1;
+        if (next >= animator->frameCount)
+            next = animator->loopIndex;
+        if (GpuScene3D::AddModel(modelFrames, sceneIndex, drawMode, matWorld, matNormals, color, true, animator->frameID, next, animator->timer))
+            return;
+    }
+#endif
     if (modelFrames < MODEL_COUNT && sceneIndex < SCENE3D_COUNT) {
         if (matWorld && animator) {
             Model *mdl            = &modelList[modelFrames];
@@ -825,6 +842,9 @@ void RSDK::AddMeshFrameToScene(uint16 modelFrames, uint16 sceneIndex, Animator *
 
 void RSDK::Draw3DScene(uint16 sceneID)
 {
+#if RETRO_PLATFORM == RETRO_3DS
+    GpuScene3D::OnDraw(sceneID);
+#endif
     if (sceneID < SCENE3D_COUNT) {
         Entity *entity = sceneInfo.entity;
         Scene3D *scn   = &scene3DList[sceneID];

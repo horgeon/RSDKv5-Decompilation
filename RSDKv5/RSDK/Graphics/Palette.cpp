@@ -1,4 +1,9 @@
 #include "RSDK/Core/RetroEngine.hpp"
+#if RETRO_PLATFORM == RETRO_3DS
+#include "RSDK/Graphics/CTR/GpuFrameHazard.hpp"
+#else
+#define GPUFRAME_PALETTE_HAZARD() do { } while (0)
+#endif
 
 using namespace RSDK;
 
@@ -35,6 +40,7 @@ void RSDK::LoadPalette(uint8 bankID, const char *filename, uint16 disabledRows)
     FileInfo info;
     InitFileInfo(&info);
     if (LoadFile(&info, fullFilePath, FMODE_RB)) {
+        GPUFRAME_PALETTE_HAZARD();
         for (int32 r = 0; r < 0x10; ++r) {
             if (!(disabledRows >> r & 1)) {
                 for (int32 c = 0; c < 0x10; ++c) {
@@ -58,6 +64,7 @@ void RSDK::BlendColors(uint8 destBankID, uint32 *srcColorsA, uint32 *srcColorsB,
     if (destBankID >= PALETTE_BANK_COUNT || !srcColorsA || !srcColorsB)
         return;
 
+    GPUFRAME_PALETTE_HAZARD();
     blendAmount = CLAMP(blendAmount, 0x00, 0xFF);
 
     uint8 blendA         = 0xFF - blendAmount;
@@ -87,6 +94,7 @@ void RSDK::SetPaletteFade(uint8 destBankID, uint8 srcBankA, uint8 srcBankB, int1
     if (startIndex >= endIndex)
         return;
 
+    GPUFRAME_PALETTE_HAZARD();
     uint32 blendA        = 0xFF - blendAmount;
     uint16 *paletteColor = &fullPalette[destBankID][startIndex];
     for (int32 i = startIndex; i <= endIndex; ++i) {

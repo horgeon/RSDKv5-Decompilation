@@ -1,5 +1,13 @@
 #include "RSDK/Core/RetroEngine.hpp"
 
+#if RETRO_PLATFORM == RETRO_3DS
+#include "RSDK/Graphics/CTR/GpuFrame.hpp"
+#include "RSDK/Graphics/CTR/GpuFrameHazard.hpp"
+#else
+#define GPUFRAME_REC(rec) do { } while (0)
+#define GPUFRAME_HAZARD(why) do { } while (0)
+#endif
+
 using namespace RSDK;
 
 #if RETRO_USE_LEGACY
@@ -587,6 +595,7 @@ void RSDK::SwapDrawListEntries(uint8 drawGroup, uint16 slot1, uint16 slot2, uint
 
 void RSDK::FillScreen(uint32 color, int32 alphaR, int32 alphaG, int32 alphaB)
 {
+    GPUFRAME_REC(RecFill(color, alphaR, alphaG, alphaB));
     alphaR = CLAMP(alphaR, 0x00, 0xFF);
     alphaG = CLAMP(alphaG, 0x00, 0xFF);
     alphaB = CLAMP(alphaB, 0x00, 0xFF);
@@ -616,6 +625,7 @@ void RSDK::FillScreen(uint32 color, int32 alphaR, int32 alphaG, int32 alphaB)
 
 void RSDK::DrawLine(int32 x1, int32 y1, int32 x2, int32 y2, uint32 color, int32 alpha, int32 inkEffect, bool32 screenRelative)
 {
+    GPUFRAME_REC(RecLine(x1, y1, x2, y2, color, alpha, inkEffect, screenRelative));
     switch (inkEffect) {
         default: break;
 
@@ -1145,6 +1155,7 @@ void RSDK::DrawLine(int32 x1, int32 y1, int32 x2, int32 y2, uint32 color, int32 
 }
 void RSDK::DrawRectangle(int32 x, int32 y, int32 width, int32 height, uint32 color, int32 alpha, int32 inkEffect, bool32 screenRelative)
 {
+    GPUFRAME_REC(RecRect(x, y, width, height, color, alpha, inkEffect, screenRelative));
     switch (inkEffect) {
         default: break;
         case INK_ALPHA:
@@ -1315,6 +1326,7 @@ void RSDK::DrawRectangle(int32 x, int32 y, int32 width, int32 height, uint32 col
 }
 void RSDK::DrawCircle(int32 x, int32 y, int32 radius, uint32 color, int32 alpha, int32 inkEffect, bool32 screenRelative)
 {
+    GPUFRAME_REC(RecCircle(x, y, radius, color, alpha, inkEffect, screenRelative));
     if (radius > 0) {
         switch (inkEffect) {
             default: break;
@@ -1649,6 +1661,7 @@ void RSDK::DrawCircle(int32 x, int32 y, int32 radius, uint32 color, int32 alpha,
 void RSDK::DrawCircleOutline(int32 x, int32 y, int32 innerRadius, int32 outerRadius, uint32 color, int32 alpha, int32 inkEffect,
                              bool32 screenRelative)
 {
+    GPUFRAME_REC(RecCircleOutline(x, y, innerRadius, outerRadius, color, alpha, inkEffect, screenRelative));
     switch (inkEffect) {
         default: break;
         case INK_ALPHA:
@@ -1929,6 +1942,7 @@ void RSDK::DrawCircleOutline(int32 x, int32 y, int32 innerRadius, int32 outerRad
 
 void RSDK::DrawFace(Vector2 *vertices, int32 vertCount, int32 r, int32 g, int32 b, int32 alpha, int32 inkEffect)
 {
+    GPUFRAME_REC(RecFace(vertices, vertCount, r, g, b, alpha, inkEffect));
     switch (inkEffect) {
         default: break;
         case INK_ALPHA:
@@ -2182,6 +2196,7 @@ void RSDK::DrawFace(Vector2 *vertices, int32 vertCount, int32 r, int32 g, int32 
 }
 void RSDK::DrawBlendedFace(Vector2 *vertices, uint32 *colors, int32 vertCount, int32 alpha, int32 inkEffect)
 {
+    GPUFRAME_REC(RecBlendedFace(vertices, colors, vertCount, alpha, inkEffect));
     switch (inkEffect) {
         default: break;
         case INK_ALPHA:
@@ -2856,6 +2871,7 @@ void RSDK::DrawSprite(Animator *animator, Vector2 *position, bool32 screenRelati
 void RSDK::DrawSpriteFlipped(int32 x, int32 y, int32 width, int32 height, int32 sprX, int32 sprY, int32 direction, int32 inkEffect, int32 alpha,
                              int32 sheetID)
 {
+    GPUFRAME_REC(RecSprite(x, y, width, height, sprX, sprY, direction, inkEffect, alpha, sheetID));
     switch (inkEffect) {
         default: break;
         case INK_ALPHA:
@@ -3517,6 +3533,7 @@ void RSDK::DrawSpriteFlipped(int32 x, int32 y, int32 width, int32 height, int32 
 void RSDK::DrawSpriteRotozoom(int32 x, int32 y, int32 pivotX, int32 pivotY, int32 width, int32 height, int32 sprX, int32 sprY, int32 scaleX,
                               int32 scaleY, int32 direction, int16 rotation, int32 inkEffect, int32 alpha, int32 sheetID)
 {
+    GPUFRAME_REC(RecRoto(x, y, pivotX, pivotY, width, height, sprX, sprY, scaleX, scaleY, direction, rotation, inkEffect, alpha, sheetID));
     switch (inkEffect) {
         default: break;
         case INK_ALPHA:
@@ -3868,6 +3885,7 @@ void RSDK::DrawSpriteRotozoom(int32 x, int32 y, int32 pivotX, int32 pivotY, int3
 
 void RSDK::DrawDeformedSprite(uint16 sheetID, int32 inkEffect, int32 alpha)
 {
+    GPUFRAME_HAZARD("DEFORMED SPRITE");
     switch (inkEffect) {
         default: break;
         case INK_ALPHA:
@@ -4250,6 +4268,7 @@ void RSDK::DrawTile(uint16 *tiles, int32 countX, int32 countY, Vector2 *position
 }
 void RSDK::DrawAniTile(uint16 sheetID, uint16 tileIndex, uint16 srcX, uint16 srcY, uint16 width, uint16 height)
 {
+    GPUFRAME_HAZARD("ANI TILE");
 
     if (sheetID < SURFACE_COUNT && tileIndex < TILE_COUNT) {
         GFXSurface *surface = &gfxSurface[sheetID];
@@ -4308,6 +4327,10 @@ void RSDK::DrawAniTile(uint16 sheetID, uint16 tileIndex, uint16 srcX, uint16 src
                 tilePixels += (TILE_SIZE * 2);
             }
         }
+
+#if RETRO_PLATFORM == RETRO_3DS
+        GpuFrame::TilesChanged(tileIndex, (unsigned)cnt);
+#endif
     }
 }
 

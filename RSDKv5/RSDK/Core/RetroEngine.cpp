@@ -1,5 +1,9 @@
 #include "RSDK/Core/RetroEngine.hpp"
 
+#if RETRO_PLATFORM == RETRO_3DS
+#include "RSDK/Graphics/CTR/GpuFrame.hpp"
+#endif
+
 using namespace RSDK;
 
 #if RETRO_USE_LEGACY
@@ -375,6 +379,9 @@ void RSDK::ProcessEngine()
 #endif
                 LoadSceneFolder();
                 LoadSceneAssets();
+#if RETRO_PLATFORM == RETRO_3DS
+                GpuFrame::InvalidateContent();
+#endif
                 InitObjects();
 
 #if RETRO_REV02
@@ -463,6 +470,9 @@ void RSDK::ProcessEngine()
 #endif
             LoadSceneFolder();
             LoadSceneAssets();
+#if RETRO_PLATFORM == RETRO_3DS
+            GpuFrame::InvalidateContent();
+#endif
             InitObjects();
 
 #if RETRO_REV02

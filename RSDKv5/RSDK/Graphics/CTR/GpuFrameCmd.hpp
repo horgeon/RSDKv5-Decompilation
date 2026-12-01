@@ -1,0 +1,55 @@
+#pragma once
+
+#include "RSDK/Core/RetroEngine.hpp"
+
+#if RETRO_PLATFORM == RETRO_3DS
+
+namespace RSDK
+{
+namespace GpuFrame
+{
+
+enum CmdType : uint8 {
+    CMD_FILL,
+    CMD_LINE,
+    CMD_RECT,
+    CMD_CIRCLE,
+    CMD_CIRCLE_OUTLINE,
+    CMD_FACE,
+    CMD_BLENDED_FACE,
+    CMD_SPRITE,
+    CMD_ROTO,
+    CMD_LAYER,
+    CMD_LINEBUF, // gfxLineBuffer changed: the new one is in the arena
+    // Runs of faces with the same ink, alpha, clip and screen position (the 3D scenes draw thousands a frame): p[0]
+    // faces, p[1] alpha, p[2] ink; the arena holds per face int32 n, int32 0xRRGGBB (CMD_FACES only), Vector2 v[n],
+    // and for CMD_BLENDED_FACES uint32 colours[n].
+    CMD_FACES,
+    CMD_BLENDED_FACES,
+    CMD_SCENE3D, // a 3D scene's model instances (GpuScene3D::Head + Inst in the arena)
+};
+
+struct Cmd {
+    uint8 type;
+    uint8 kind;    // layer type
+    int16 clip[4]; // clipBound_X1, Y1, X2, Y2 when the call was made
+    int32 pos[2];  // currentScreen->position
+    int32 p[15];   // parameters, per type
+    uint32 arena;  // offset of the variable-size data (vertices, colours, scanlines, line buffer)
+    uint32 arenaSize;
+};
+
+// Command stream of a frame
+struct Stream {
+    const Cmd *cmds;
+    unsigned count;
+    const uint8 *arena;
+};
+
+// Bumped by every scene load to detect stale data.
+extern unsigned contentVersion;
+
+} // namespace GpuFrame
+} // namespace RSDK
+
+#endif

@@ -1,5 +1,14 @@
 #include "RSDK/Core/RetroEngine.hpp"
 
+#if RETRO_PLATFORM == RETRO_3DS
+#include "RSDK/Graphics/CTR/GpuFrame.hpp"
+#include "RSDK/Graphics/CTR/GpuFrameHazard.hpp"
+#else
+#define GPUFRAME_REC(rec) do { } while (0)
+#define GPUFRAME_HAZARD(why) do { } while (0)
+#define GPUFRAME_LINEBUF_CHANGED() do { } while (0)
+#endif
+
 using namespace RSDK;
 
 #if RETRO_USE_LEGACY
@@ -298,6 +307,7 @@ void RSDK::LoadSceneAssets()
 
     if (screens[0].size.y > 0)
         memset(gfxLineBuffer, 0, screens[0].size.y * sizeof(uint8));
+    GPUFRAME_LINEBUF_CHANGED();
 
     memset(tileLayers, 0, LAYER_COUNT * sizeof(TileLayer));
 
@@ -1293,6 +1303,7 @@ void RSDK::CopyTileLayer(uint16 dstLayerID, int32 dstStartX, int32 dstStartY, ui
 
 void RSDK::DrawLayerHScroll(TileLayer *layer)
 {
+    GPUFRAME_REC(RecLayer(layer, LAYER_HSCROLL));
     if (!layer->xsize || !layer->ysize)
         return;
 
@@ -1445,6 +1456,7 @@ void RSDK::DrawLayerHScroll(TileLayer *layer)
 }
 void RSDK::DrawLayerVScroll(TileLayer *layer)
 {
+    GPUFRAME_REC(RecLayer(layer, LAYER_VSCROLL));
     if (!layer->xsize || !layer->ysize)
         return;
 
@@ -1587,6 +1599,7 @@ void RSDK::DrawLayerVScroll(TileLayer *layer)
 }
 void RSDK::DrawLayerRotozoom(TileLayer *layer)
 {
+    GPUFRAME_REC(RecLayer(layer, LAYER_ROTOZOOM));
     if (!layer->xsize || !layer->ysize)
         return;
 
@@ -1630,6 +1643,7 @@ void RSDK::DrawLayerRotozoom(TileLayer *layer)
 }
 void RSDK::DrawLayerBasic(TileLayer *layer)
 {
+    GPUFRAME_REC(RecLayer(layer, LAYER_BASIC));
     if (!layer->xsize || !layer->ysize)
         return;
 

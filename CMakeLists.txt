@@ -32,6 +32,10 @@ set(RETRO_FILES
     RSDKv5/RSDK/Storage/Storage.cpp
     RSDKv5/RSDK/Storage/Text.cpp
     RSDKv5/RSDK/Graphics/Drawing.cpp
+    RSDKv5/RSDK/Graphics/CTR/C3DPresent.cpp
+    RSDKv5/RSDK/Graphics/CTR/GpuFrame.cpp
+    RSDKv5/RSDK/Graphics/CTR/GpuRender.cpp
+    RSDKv5/RSDK/Graphics/CTR/GpuScene3D.cpp
     RSDKv5/RSDK/Graphics/Scene3D.cpp
     RSDKv5/RSDK/Graphics/Animation.cpp
     RSDKv5/RSDK/Graphics/Sprite.cpp

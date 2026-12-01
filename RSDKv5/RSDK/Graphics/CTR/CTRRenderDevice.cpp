@@ -3,6 +3,10 @@
 
 #define SCREEN_REFRESH (59.94f)
 
+#include "RSDK/Graphics/CTR/C3DPresent.hpp"
+#include "RSDK/Graphics/CTR/GpuFrame.hpp"
+#include "RSDK/Graphics/CTR/GpuRender.hpp"
+
 using namespace RSDK;
 
 static float msPerFrame = 1000.0f / SCREEN_REFRESH;
@@ -53,6 +57,8 @@ void RenderDevice::CopyFrameBuffer()
 // https://github.com/JeffRuLz/Sonic-1-2-2013-Decompilation/blob/main/RSDKv4/3ds/3ds.cpp#L141
 void RenderDevice::FlipScreen()
 {
+  const bool drawnByGpu = GpuFrame::Present();
+  bool presentedWithC3D = drawnByGpu;
   u16 *src = screens[0].frameBuffer;
   u16 *dst = (uint16*) gfxGetFramebuffer(GFX_TOP, GFX_LEFT, 0, 0);
 
@@ -63,9 +69,18 @@ void RenderDevice::FlipScreen()
         // image/video buffer, break
         break;
       case 1:
-        for (int y = 0; y < SCREEN_YSIZE_3DS; y++) {
-          for (int x = 0; x < SCREEN_XSIZE_3DS; x++) {
-            dst[((x * 240) + (240 - y - 1))] = *src++;
+        if (drawnByGpu) {
+          // The recorded frame was rendered directly to the top screen.
+        }
+        else if (C3DPresent::Ready() || C3DPresent::Init()) {
+          C3DPresent::Present(src, screens[0].pitch);
+          presentedWithC3D = true;
+        }
+        else {
+          for (int y = 0; y < SCREEN_YSIZE_3DS; y++) {
+            for (int x = 0; x < SCREEN_XSIZE_3DS; x++) {
+              dst[((x * 240) + (240 - y - 1))] = *src++;
+            }
           }
         }
         break;
@@ -78,8 +93,10 @@ void RenderDevice::FlipScreen()
         break;
     }
 
-    gfxFlushBuffers();
-    gfxSwapBuffers();
+    if (!presentedWithC3D) {
+      gfxFlushBuffers();
+      gfxSwapBuffers();
+    }
     gspWaitForVBlank();
   }
 }
@@ -90,6 +107,9 @@ void RenderDevice::Release(bool32 isRefresh)
     free(scanlines);
 
   if (!isRefresh) {
+    GpuFrame::Shutdown();
+    GpuRender::Shutdown();
+    C3DPresent::ShutdownCore();
     gfxExit();
   }
 }
