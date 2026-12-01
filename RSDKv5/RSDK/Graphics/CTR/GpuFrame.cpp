@@ -13,7 +13,12 @@ using namespace RSDK;
 bool GpuFrame::lineBufDirty = true;
 bool GpuFrame::active;
 bool GpuFrame::pending;
+bool GpuFrame::bottomScreenActive;
+bool GpuFrame::drawingBottom;
 unsigned GpuFrame::contentVersion;
+
+// Whether the top screen was being recorded when the game switched to the bottom screen.
+static bool sTopRecording;
 
 using namespace RSDK::GpuFrame;
 
@@ -113,6 +118,11 @@ void GpuFrame::Begin()
 {
     active = false;
     pending = false;
+    bottomScreenActive = false;
+    drawingBottom      = false;
+    sTopRecording      = false;
+    // The bottom screen is drawn by the game into screens[1]; anything it does not cover stays black.
+    memset(screens[1].frameBuffer, 0, (size_t)screens[1].pitch * screens[1].size.y * sizeof(uint16));
     GpuScene3D::BeginFrame();
     if (videoSettings.screenCount != 1 || !Alloc())
         return;
@@ -129,6 +139,25 @@ void GpuFrame::Begin()
     pending   = false;
 }
 
+void GpuFrame::BeginBottom()
+{
+    if (!drawingBottom) {
+        sTopRecording = active;
+        active        = false;
+        drawingBottom = true;
+    }
+    bottomScreenActive = true;
+}
+
+void GpuFrame::EndBottom()
+{
+    if (!drawingBottom)
+        return;
+    drawingBottom = false;
+    active        = sTopRecording;
+    sTopRecording = false;
+}
+
 void GpuFrame::End()
 {
     if (!active)
@@ -143,7 +172,8 @@ void GpuFrame::End()
 
 void GpuFrame::Shutdown()
 {
-    active = pending = false;
+    active = pending = bottomScreenActive = drawingBottom = false;
+    sTopRecording = false;
     free(sCmds);
     free(sArena);
     sCmds = NULL;
@@ -154,6 +184,9 @@ void GpuFrame::Shutdown()
 void GpuFrame::Hazard(const char *why)
 {
     (void)why;
+    // The bottom screen is never recorded: a hazard there must not replay the top screen's pending commands.
+    if (drawingBottom)
+        return;
     if (active) {
         sEndClip[0] = (int16)screens[0].clipBound_X1;
         sEndClip[1] = (int16)screens[0].clipBound_Y1;
@@ -255,7 +288,14 @@ bool GpuFrame::Present()
     return false;
 }
 
-void GpuFrame::InvalidateContent() { ++contentVersion; }
+void GpuFrame::InvalidateContent()
+{
+    ++contentVersion;
+    // While a scene loads the draw lists do not run, so the bottom would keep showing the previous scene's frame
+    // (the paused HUD, for instance) under a black top screen. Present it black until the new scene draws.
+    memset(screens[1].frameBuffer, 0, (size_t)screens[1].pitch * screens[1].size.y * sizeof(uint16));
+    bottomScreenActive = false;
+}
 
 uint32 GpuFrame::tileDirty[TILE_COUNT / 32];
 bool GpuFrame::tileDirtyAny;

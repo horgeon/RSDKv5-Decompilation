@@ -21,12 +21,16 @@ namespace GpuFrame
 
 extern bool active;  // inside the draw lists: calls are recorded
 extern bool pending; // commands waiting for Present
+extern bool bottomScreenActive; // the game drew something on the bottom screen this frame
+extern bool drawingBottom;      // screen 1 is being drawn immediately, in software
 
 void Begin();
 void End();
 void Shutdown();
 void Flush();   // replay the pending commands through the software renderer now
 void Hazard(const char *why); // Flush, and draw immediately for the rest of the frame; `why` is a static name ("PALETTE")
+void BeginBottom(); // SetCurrentScreen(1): suspend recording, draw screen 1 in software
+void EndBottom();   // SetCurrentScreen(0): resume recording the top screen's frame
 // FlipScreen: execute what is pending. True when the GPU drew the frame and presented it (the caller must not
 // present the software framebuffer), false when it was replayed into the software framebuffer.
 bool Present();
@@ -58,7 +62,10 @@ uint8 *RecScene3D(uint32 bytes);
 // call is an immediate one that must land after them. `rec` is the Rec* call.
 #define GPUFRAME_REC(rec)                                                                                                                            \
     do {                                                                                                                                             \
-        if (RSDK::GpuFrame::active) {                                                                                                                \
+        if (RSDK::GpuFrame::drawingBottom) {                                                                                                         \
+            /* the bottom screen is drawn immediately, in software */                                                                                \
+        }                                                                                                                                            \
+        else if (RSDK::GpuFrame::active) {                                                                                                           \
             if (RSDK::GpuFrame::rec)                                                                                                                 \
                 return;                                                                                                                              \
         }                                                                                                                                            \

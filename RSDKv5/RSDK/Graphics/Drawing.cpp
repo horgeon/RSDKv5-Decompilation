@@ -421,6 +421,27 @@ void RSDK::SetScreenSize(uint8 screenID, uint16 width, uint16 height)
     }
 }
 
+void RSDK::SetCurrentScreen(uint8 screenID)
+{
+    if (screenID >= SCREEN_COUNT)
+        return;
+
+#if RETRO_PLATFORM == RETRO_3DS
+    if (screenID == 1) {
+        GpuFrame::BeginBottom();
+        currentScreen = &screens[screenID];
+        return;
+    }
+    GpuFrame::EndBottom();
+#endif
+    currentScreen = &screens[screenID];
+}
+
+ScreenInfo *RSDK::GetScreenInfo(uint8 screenID)
+{
+    return screenID < SCREEN_COUNT ? &screens[screenID] : NULL;
+}
+
 int32 RSDK::GetVideoSetting(int32 id)
 {
     switch (id) {
@@ -593,34 +614,48 @@ void RSDK::SwapDrawListEntries(uint8 drawGroup, uint16 slot1, uint16 slot2, uint
     }
 }
 
+static void BlendScreen(ScreenInfo *screen, uint32 color, int32 alphaR, int32 alphaG, int32 alphaB)
+{
+    validDraw        = true;
+    uint16 clrBlendR = blendLookupTable[0x20 * alphaR + rgb32To16_B[(color >> 0x10) & 0xFF]];
+    uint16 clrBlendG = blendLookupTable[0x20 * alphaG + rgb32To16_B[(color >> 0x08) & 0xFF]];
+    uint16 clrBlendB = blendLookupTable[0x20 * alphaB + rgb32To16_B[(color >> 0x00) & 0xFF]];
+
+    uint16 *fbBlendR = &blendLookupTable[0x20 * (0xFF - alphaR)];
+    uint16 *fbBlendG = &blendLookupTable[0x20 * (0xFF - alphaG)];
+    uint16 *fbBlendB = &blendLookupTable[0x20 * (0xFF - alphaB)];
+
+    int32 cnt = screen->size.y * screen->pitch;
+    for (int32 id = 0; cnt > 0; --cnt, ++id) {
+        uint16 px = screen->frameBuffer[id];
+
+        int32 R = fbBlendR[(px & 0xF800) >> 11] + clrBlendR;
+        int32 G = fbBlendG[(px & 0x7E0) >> 6] + clrBlendG;
+        int32 B = fbBlendB[px & 0x1F] + clrBlendB;
+
+        screen->frameBuffer[id] = (B) | (G << 6) | (R << 11);
+    }
+}
+
 void RSDK::FillScreen(uint32 color, int32 alphaR, int32 alphaG, int32 alphaB)
 {
-    GPUFRAME_REC(RecFill(color, alphaR, alphaG, alphaB));
     alphaR = CLAMP(alphaR, 0x00, 0xFF);
     alphaG = CLAMP(alphaG, 0x00, 0xFF);
     alphaB = CLAMP(alphaB, 0x00, 0xFF);
 
-    if (alphaR + alphaG + alphaB) {
-        validDraw        = true;
-        uint16 clrBlendR = blendLookupTable[0x20 * alphaR + rgb32To16_B[(color >> 0x10) & 0xFF]];
-        uint16 clrBlendG = blendLookupTable[0x20 * alphaG + rgb32To16_B[(color >> 0x08) & 0xFF]];
-        uint16 clrBlendB = blendLookupTable[0x20 * alphaB + rgb32To16_B[(color >> 0x00) & 0xFF]];
+#if RETRO_PLATFORM == RETRO_3DS
+    // A fill covers the whole picture, so it covers the bottom screen's background and HUD too, including once it
+    // becomes opaque (a fade that holds at black while the scene changes). A frame that drew nothing on the bottom
+    // (logos, the title) leaves it black underneath, and the bottom's own background fills run with drawingBottom
+    // set, so they are not blended twice.
+    if (GpuFrame::active && GpuFrame::bottomScreenActive && !GpuFrame::drawingBottom && alphaR + alphaG + alphaB)
+        BlendScreen(&screens[1], color, alphaR, alphaG, alphaB);
+#endif
 
-        uint16 *fbBlendR = &blendLookupTable[0x20 * (0xFF - alphaR)];
-        uint16 *fbBlendG = &blendLookupTable[0x20 * (0xFF - alphaG)];
-        uint16 *fbBlendB = &blendLookupTable[0x20 * (0xFF - alphaB)];
+    GPUFRAME_REC(RecFill(color, alphaR, alphaG, alphaB));
 
-        int32 cnt = currentScreen->size.y * currentScreen->pitch;
-        for (int32 id = 0; cnt > 0; --cnt, ++id) {
-            uint16 px = currentScreen->frameBuffer[id];
-
-            int32 R = fbBlendR[(px & 0xF800) >> 11] + clrBlendR;
-            int32 G = fbBlendG[(px & 0x7E0) >> 6] + clrBlendG;
-            int32 B = fbBlendB[px & 0x1F] + clrBlendB;
-
-            currentScreen->frameBuffer[id] = (B) | (G << 6) | (R << 11);
-        }
-    }
+    if (alphaR + alphaG + alphaB)
+        BlendScreen(currentScreen, color, alphaR, alphaG, alphaB);
 }
 
 void RSDK::DrawLine(int32 x1, int32 y1, int32 x2, int32 y2, uint32 color, int32 alpha, int32 inkEffect, bool32 screenRelative)

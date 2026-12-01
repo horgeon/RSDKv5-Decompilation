@@ -79,6 +79,9 @@ C3D_Tex sTileTex, sSprTex, sSoftTex;
 u16 *sTileData, *sSprData, *sSoftData;
 SoftJob sSoftJobs[SOFT_JOBS];
 unsigned sSoftJobCount, sSoftRows;
+// The software layers draw through the engine's functions, which write to currentScreen. screens[1] is the bottom
+// screen now, so they get a surface of their own, laid out like the top screen whose coordinates they use.
+ScreenInfo sSoftScreen;
 DVLB_s *sDvlb;
 shaderProgram_s sProgram;
 int sProjLoc, sUvLoc;
@@ -1276,8 +1279,8 @@ bool EmitSoftLayer(const Cmd &c, TileLayer *layer, const ScanlineInfo *sl, int k
     if (sSoftJobCount >= SOFT_JOBS || sSoftRows + (unsigned)h > SOFT_H)
         return Refuse(GpuRender::REASON_UNSUPPORTED, 100 + kind);
 
-    // Run the engine's layer function on screen 1 with the recorded state
-    ScreenInfo &scr  = screens[1];
+    // The engine's function, on the software layer's own surface, with the state the layer was recorded with.
+    ScreenInfo &scr  = sSoftScreen;
     scr.size         = screens[0].size;
     scr.center       = screens[0].center;
     scr.pitch        = screens[0].pitch;
@@ -1314,11 +1317,10 @@ bool EmitSoftLayer(const Cmd &c, TileLayer *layer, const ScanlineInfo *sl, int k
     return true;
 }
 
-// Copy a software layer's rows into staging as RGBA5551 (key colour transparent); the transfer engine tiles the
-// texture afterwards.
+// Copy a software layer's rows into staging buffer as RGBA5551 (key colour transparent)
 void ConvertSoft(const SoftJob &j)
 {
-    const ScreenInfo &scr = screens[1];
+    const ScreenInfo &scr = sSoftScreen;
     u16 *staging          = (u16 *)C3DPresent::Staging();
     for (int y = j.y1; y < j.y2; ++y) {
         const uint16 *src = &scr.frameBuffer[y * scr.pitch];

@@ -345,6 +345,8 @@ void RSDK::SetupFunctionTables()
     ADD_RSDK_FUNCTION(FunctionTable_GetDisplayInfo, GetDisplayInfo);
     ADD_RSDK_FUNCTION(FunctionTable_GetWindowSize, GetWindowSize);
     ADD_RSDK_FUNCTION(FunctionTable_SetScreenSize, SetScreenSize);
+    ADD_RSDK_FUNCTION(FunctionTable_SetCurrentScreen, SetCurrentScreen);
+    ADD_RSDK_FUNCTION(FunctionTable_GetScreenInfo, GetScreenInfo);
     ADD_RSDK_FUNCTION(FunctionTable_SetClipBounds, SetClipBounds);
 #if RETRO_REV02
     ADD_RSDK_FUNCTION(FunctionTable_SetScreenVertices, SetScreenVertices);

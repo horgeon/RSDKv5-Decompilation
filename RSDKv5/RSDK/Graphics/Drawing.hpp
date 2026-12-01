@@ -307,6 +307,8 @@ inline void SetScreenVertices(uint8 startVert2P_S1, uint8 startVert2P_S2, uint8 
 #endif
 
 void SetScreenSize(uint8 screenID, uint16 width, uint16 height);
+void SetCurrentScreen(uint8 screenID);
+ScreenInfo *GetScreenInfo(uint8 screenID);
 
 inline void AddCamera(Vector2 *targetPos, int32 offsetX, int32 offsetY, bool32 worldRelative)
 {

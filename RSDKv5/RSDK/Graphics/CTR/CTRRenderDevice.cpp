@@ -1,4 +1,4 @@
-#define SCREEN_XSIZE_3DS (400)
+#define SCREEN_XSIZE_3DS (DEFAULT_PIXWIDTH) // the game's native framebuffer width; C3DPresent scales it to the 400-pixel top screen
 #define SCREEN_YSIZE_3DS (240)
 
 #define SCREEN_REFRESH (59.94f)
@@ -6,6 +6,7 @@
 #include "RSDK/Graphics/CTR/C3DPresent.hpp"
 #include "RSDK/Graphics/CTR/GpuFrame.hpp"
 #include "RSDK/Graphics/CTR/GpuRender.hpp"
+#include "RSDK/Graphics/Drawing.hpp"
 
 using namespace RSDK;
 
@@ -18,7 +19,8 @@ float msElapsed;
 bool RenderDevice::Init()
 {
   gfxInitDefault();
-  consoleInit(GFX_BOTTOM, NULL);
+  gfxSetScreenFormat(GFX_BOTTOM, GSP_RGB565_OES);
+  gfxSetDoubleBuffering(GFX_BOTTOM, false);
 
   if (printToConsole) {
     // dummy out later maybe possibly
@@ -39,8 +41,10 @@ bool RenderDevice::Init()
   videoSettings.dimPercent = 1.0;
 
   RSDK::SetScreenSize(0, SCREEN_XSIZE_3DS, SCREEN_YSIZE_3DS);
+  RSDK::SetScreenSize(1, 320, SCREEN_YSIZE_3DS);
 
-  memset(screens[0].frameBuffer, 0, SCREEN_XSIZE_3DS * SCREEN_YSIZE_3DS * sizeof(uint16));
+  memset(screens[0].frameBuffer, 0, screens[0].pitch * screens[0].size.y * sizeof(uint16));
+  memset(screens[1].frameBuffer, 0, screens[1].pitch * screens[1].size.y * sizeof(uint16));
 
   InitInputDevices();
   if (!AudioDevice::Init())
@@ -54,13 +58,25 @@ void RenderDevice::CopyFrameBuffer()
   return;
 }
 
+// The software fallback has to fit the game's 424-pixel framebuffer into the top screen's 400 pixels and store
+// the picture in the 3DS framebuffer's rotated layout.
+static void BlitTopSoftware(const u16 *src, int pitch, int width, int height, u16 *dst)
+{
+  const int dstHeight = 240;
+  for (int y = 0; y < height; ++y) {
+    for (int x = 0; x < 400; ++x) {
+      const int srcX = x * width / 400;
+      dst[x * dstHeight + (dstHeight - y - 1)] = src[y * pitch + srcX];
+    }
+  }
+}
+
 // https://github.com/JeffRuLz/Sonic-1-2-2013-Decompilation/blob/main/RSDKv4/3ds/3ds.cpp#L141
 void RenderDevice::FlipScreen()
 {
   const bool drawnByGpu = GpuFrame::Present();
   bool presentedWithC3D = drawnByGpu;
   u16 *src = screens[0].frameBuffer;
-  u16 *dst = (uint16*) gfxGetFramebuffer(GFX_TOP, GFX_LEFT, 0, 0);
 
   if (!CheckForFrameSkip()) {
     switch (videoSettings.screenCount) {
@@ -73,15 +89,12 @@ void RenderDevice::FlipScreen()
           // The recorded frame was rendered directly to the top screen.
         }
         else if (C3DPresent::Ready() || C3DPresent::Init()) {
-          C3DPresent::Present(src, screens[0].pitch);
+          C3DPresent::Present(src, screens[0].pitch, screens[0].size.x);
           presentedWithC3D = true;
         }
         else {
-          for (int y = 0; y < SCREEN_YSIZE_3DS; y++) {
-            for (int x = 0; x < SCREEN_XSIZE_3DS; x++) {
-              dst[((x * 240) + (240 - y - 1))] = *src++;
-            }
-          }
+          u16 *dst = (uint16*) gfxGetFramebuffer(GFX_TOP, GFX_LEFT, 0, 0);
+          BlitTopSoftware(src, screens[0].pitch, screens[0].size.x, screens[0].size.y, dst);
         }
         break;
 
@@ -91,6 +104,14 @@ void RenderDevice::FlipScreen()
       case 3:
       case 4:
         break;
+    }
+
+    if (C3DPresent::Ready()) {
+      if (GpuFrame::bottomScreenActive)
+        C3DPresent::PresentBottom(screens[1].frameBuffer, screens[1].pitch, screens[1].size.x);
+      else
+        C3DPresent::PresentBottomBackground();
+      presentedWithC3D = true;
     }
 
     if (!presentedWithC3D) {

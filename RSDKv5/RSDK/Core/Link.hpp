@@ -173,6 +173,8 @@ enum FunctionTableIDs {
     FunctionTable_GetDisplayInfo,
     FunctionTable_GetWindowSize,
     FunctionTable_SetScreenSize,
+    FunctionTable_SetCurrentScreen,
+    FunctionTable_GetScreenInfo,
     FunctionTable_SetClipBounds,
 #if RETRO_REV02
     FunctionTable_SetScreenVertices,
